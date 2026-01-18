@@ -50,6 +50,19 @@ class ScraperService {
     }
   }
 
+  // Scrape single URL (auto-detects static vs dynamic)
+  async scrapeUrl(url, usePuppeteer = false) {
+    try {
+      const data = usePuppeteer 
+        ? await this.scrapeDynamicSite(url)
+        : await this.scrapeStaticSite(url);
+      return data;
+    } catch (error) {
+      console.error(`Error scraping ${url}:`, error.message);
+      throw error;
+    }
+  }
+
   // Scrape with Cheerio (for static sites)
   async scrapeStaticSite(url) {
     try {

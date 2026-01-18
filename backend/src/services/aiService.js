@@ -19,7 +19,16 @@ class AIService {
       console.log(`🤖 Extracting behaviors from ${text.length} characters of text`);
 
       const prompt = `
-Analyze the following text about animal behavior and extract structured information.
+Analyze the following text about animal behavior using the Five Domains Model framework.
+Extract structured information and classify behaviors into these domains:
+
+**Five Domains Model:**
+1. NUTRITION: Food/water quality, availability, intake
+2. ENVIRONMENT: Habitat complexity, shelter, temperature, lighting
+3. HEALTH: Injuries, disease, physical fitness, pain indicators
+4. BEHAVIOR: Interactions with environment, other animals, and humans
+5. MENTAL_STATE: Affective experiences (anxiety, fear, pain, comfort, joy)
+
 Return a JSON object with the following structure:
 {
   "behaviors": [
@@ -28,6 +37,14 @@ Return a JSON object with the following structure:
       "behavior": "concise description of the behavior",
       "context": "environmental or situational context",
       "tags": ["tag1", "tag2"],
+      "fiveDomains": {
+        "primaryDomain": "NUTRITION|ENVIRONMENT|HEALTH|BEHAVIOR|MENTAL_STATE",
+        "nutritionIndicators": ["indicator1", "indicator2"] or null,
+        "environmentIndicators": ["factor1", "factor2"] or null,
+        "healthIndicators": ["status1", "status2"] or null,
+        "behavioralInteractionType": "environmental|social-animal|social-human|self-motivated" or null,
+        "mentalStateIndicators": ["positive: play, comfort" or "negative: fear, anxiety"] or null
+      },
       "metadata": {
         "environmentalFactors": ["factor1", "factor2"],
         "seasonality": "season if mentioned",
@@ -37,6 +54,12 @@ Return a JSON object with the following structure:
     }
   ]
 }
+
+**Classification Guidelines:**
+- Classify each behavior into its PRIMARY domain
+- Include relevant indicators for ALL applicable domains
+- For BEHAVIOR domain, specify interaction type
+- For MENTAL_STATE, distinguish positive (play, comfort) vs negative (fear, anxiety) welfare indicators
 
 Text:
 ${text.substring(0, 3000)}
@@ -67,10 +90,17 @@ Extract multiple behaviors if present. If no animal behavior information is foun
       // Handle single or multiple behaviors
       const behaviors = Array.isArray(data.behaviors) ? data.behaviors : (data.species ? [data] : []);
       
-      console.log(`✅ Extracted ${behaviors.length} behaviors`);
+      console.log(`✅ Extracted ${behaviors.length} behaviors using Five Domains Model`);
       
       return behaviors.map(behavior => ({
         ...behavior,
+        // Map Five Domains data to flat structure for database
+        domainClassification: behavior.fiveDomains?.primaryDomain || null,
+        nutritionIndicators: behavior.fiveDomains?.nutritionIndicators ? JSON.stringify(behavior.fiveDomains.nutritionIndicators) : null,
+        environmentIndicators: behavior.fiveDomains?.environmentIndicators ? JSON.stringify(behavior.fiveDomains.environmentIndicators) : null,
+        healthIndicators: behavior.fiveDomains?.healthIndicators ? JSON.stringify(behavior.fiveDomains.healthIndicators) : null,
+        behavioralInteractionType: behavior.fiveDomains?.behavioralInteractionType || null,
+        mentalStateIndicators: behavior.fiveDomains?.mentalStateIndicators ? JSON.stringify(behavior.fiveDomains.mentalStateIndicators) : null,
         source: {
           url: sourceUrl,
           siteName: new URL(sourceUrl).hostname

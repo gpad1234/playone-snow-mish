@@ -48,6 +48,8 @@ A full-stack web application that autonomously discovers, extracts, and analyzes
 | Framework | Express.js | 4.18.2 | Web server and API routing |
 | Database | SQLite | - | Embedded relational database |
 | DB Driver | sqlite3 | 5.1.7 | Node.js SQLite interface |
+| Authentication | JWT | 9.0.2 | Token-based authentication |
+| Password Hashing | bcryptjs | 2.4.3 | Secure password storage |
 | Web Scraping | Puppeteer | 21.7.0 | Headless browser for dynamic sites |
 | HTML Parsing | Cheerio | 1.0.0-rc.12 | Fast HTML/XML parser |
 | AI/NLP | OpenAI API | 4.24.1 | GPT-4o-mini for text extraction |
@@ -93,9 +95,20 @@ CREATE TABLE behaviors (
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT UNIQUE NOT NULL,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  last_login DATETIME
+);
+
 CREATE INDEX idx_species ON behaviors(species);
 CREATE INDEX idx_source_url ON behaviors(source_url);
 CREATE INDEX idx_created_at ON behaviors(created_at);
+CREATE INDEX idx_username ON users(username);
+CREATE INDEX idx_email ON users(email);
 ```
 
 ### 3.2 Data Model
@@ -120,6 +133,18 @@ interface Behavior {
 }
 ```
 
+**User Entity**
+```typescript
+interface User {
+  id: number;
+  username: string;             // Unique username (min 3 chars)
+  email: string;                // Unique email address
+  password_hash: string;        // Bcrypt hashed password
+  created_at: Date;
+  last_login: Date;
+}
+```
+
 ## 4. API Specification
 
 ### 4.1 Base URL
@@ -129,7 +154,78 @@ http://localhost:5000/api
 
 ### 4.2 Endpoints
 
-#### 4.2.1 Health Check
+#### 4.2.1 Authentication Endpoints
+
+##### Register New User
+```http
+POST /api/auth/register
+Content-Type: application/json
+```
+**Request Body:**
+```json
+{
+  "username": "johndoe",
+  "email": "john@example.com",
+  "password": "securepassword123"
+}
+```
+**Response:** `201 Created`
+```json
+{
+  "message": "User registered successfully",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "user": {
+    "id": 1,
+    "username": "johndoe",
+    "email": "john@example.com"
+  }
+}
+```
+
+##### Login
+```http
+POST /api/auth/login
+Content-Type: application/json
+```
+**Request Body:**
+```json
+{
+  "username": "johndoe",
+  "password": "securepassword123"
+}
+```
+**Response:** `200 OK`
+```json
+{
+  "message": "Login successful",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "user": {
+    "id": 1,
+    "username": "johndoe",
+    "email": "john@example.com"
+  }
+}
+```
+
+##### Get Current User
+```http
+GET /api/auth/me
+Authorization: Bearer {token}
+```
+**Response:** `200 OK`
+```json
+{
+  "user": {
+    "id": 1,
+    "username": "johndoe",
+    "email": "john@example.com",
+    "created_at": "2026-01-12T08:15:00Z",
+    "last_login": "2026-01-16T10:30:00Z"
+  }
+}
+```
+
+#### 4.2.2 Health Check
 ```http
 GET /health
 ```
@@ -141,7 +237,7 @@ GET /health
 }
 ```
 
-#### 4.2.2 Get All Behaviors
+#### 4.2.3 Get All Behaviors
 ```http
 GET /api/behaviors
 ```
@@ -181,13 +277,13 @@ GET /api/behaviors
 }
 ```
 
-#### 4.2.3 Get Behavior by ID
+#### 4.2.4 Get Behavior by ID
 ```http
 GET /api/behaviors/:id
 ```
 **Response:** `200 OK` or `404 Not Found`
 
-#### 4.2.4 Get Statistics
+#### 4.2.5 Get Statistics
 ```http
 GET /api/behaviors/stats
 ```
@@ -205,9 +301,10 @@ GET /api/behaviors/stats
 }
 ```
 
-#### 4.2.5 Scrape Single URL
+#### 4.2.6 Scrape Single URL (Protected - Requires Authentication)
 ```http
 POST /api/scrape
+Authorization: Bearer {token}
 Content-Type: application/json
 ```
 **Request Body:**
@@ -225,9 +322,10 @@ Content-Type: application/json
 }
 ```
 
-#### 4.2.6 Scrape Multiple URLs
+#### 4.2.7 Scrape Multiple URLs (Protected - Requires Authentication)
 ```http
 POST /api/scrape/multiple
+Authorization: Bearer {token}
 Content-Type: application/json
 ```
 **Request Body:**
@@ -268,13 +366,18 @@ backend/
 │   ├── config/
 │   │   └── database.js          # SQLite connection & init
 │   ├── controllers/
+│   │   ├── authController.js     # Authentication operations
 │   │   ├── behaviorController.js # Behavior CRUD operations
 │   │   └── scrapeController.js   # Scraping orchestration
+│   ├── middleware/
+│   │   └── auth.js               # JWT authentication middleware
 │   ├── models/
-│   │   └── Behavior.js           # Data access layer
+│   │   ├── Behavior.js           # Behavior data access layer
+│   │   └── User.js               # User data access layer
 │   ├── routes/
+│   │   ├── authRoutes.js         # Authentication endpoints
 │   │   ├── behaviorRoutes.js     # Behavior endpoints
-│   │   └── scrapeRoutes.js       # Scraping endpoints
+│   │   └── scrapeRoutes.js       # Scraping endpoints (protected)
 │   ├── services/
 │   │   ├── aiService.js          # OpenAI integration
 │   │   └── scraperService.js     # Web scraping logic
@@ -389,13 +492,14 @@ frontend/
 │   └── index.html
 ├── src/
 │   ├── components/
+│   │   ├── AuthPage.js          # Login/Register page
 │   │   ├── BehaviorList.js      # Display behavior cards
 │   │   ├── FilterPanel.js       # Search/filter controls
 │   │   ├── ScrapeForm.js        # URL input form
 │   │   └── Statistics.js        # Dashboard charts
 │   ├── services/
-│   │   └── api.js               # Axios API client
-│   ├── App.js                   # Main application
+│   │   └── api.js               # Axios API client with auth
+│   ├── App.js                   # Main application with auth
 │   ├── App.css
 │   └── index.js
 ├── package.json
@@ -459,16 +563,94 @@ export const scrapeAPI = {
 };
 ```
 
-## 7. AI/ML Integration
+## 7. Authentication System
 
-### 7.1 OpenAI Configuration
+### 7.1 Authentication Flow
+
+**Registration Flow:**
+1. User submits username, email, and password
+2. Backend validates input (username ≥ 3 chars, password ≥ 6 chars, valid email)
+3. Password is hashed using bcrypt (10 salt rounds)
+4. User record created in database
+5. JWT token generated and returned
+6. Frontend stores token in localStorage
+
+**Login Flow:**
+1. User submits username and password
+2. Backend retrieves user from database
+3. Password verified using bcrypt.compare()
+4. Last login timestamp updated
+5. JWT token generated and returned
+6. Frontend stores token in localStorage
+
+**Protected Request Flow:**
+1. Frontend retrieves token from localStorage
+2. Token added to Authorization header (Bearer scheme)
+3. Backend middleware validates token
+4. If valid, request proceeds; if invalid, 401 returned
+5. Frontend redirects to login on 401 errors
+
+### 7.2 JWT Token Structure
+
+**Claims:**
+```json
+{
+  "id": 1,
+  "username": "johndoe",
+  "email": "john@example.com",
+  "iat": 1705395600,
+  "exp": 1705482000
+}
+```
+
+**Configuration:**
+- Secret: `JWT_SECRET` environment variable (must be changed in production)
+- Expiration: `JWT_EXPIRES_IN` (default: 24h)
+- Algorithm: HS256
+
+### 7.3 Protected Endpoints
+
+The following endpoints require authentication to protect OpenAI API access:
+- `POST /api/scrape` - Single URL scraping
+- `POST /api/scrape/multiple` - Multiple URL scraping
+
+Public endpoints (no authentication required):
+- `POST /api/auth/register` - User registration
+- `POST /api/auth/login` - User login
+- `GET /api/behaviors` - View behaviors
+- `GET /api/behaviors/:id` - View single behavior
+- `GET /api/behaviors/stats` - View statistics
+
+### 7.4 Security Considerations
+
+**Password Security:**
+- Bcrypt with 10 salt rounds
+- Minimum 6 characters required
+- Never stored or transmitted in plain text
+
+**Token Security:**
+- Stored in localStorage (consider httpOnly cookies for enhanced security)
+- Automatically added to all API requests
+- Validated on every protected endpoint
+- Expired tokens trigger automatic logout
+
+**Best Practices:**
+- Change `JWT_SECRET` before production deployment
+- Use HTTPS in production to protect token transmission
+- Implement token refresh mechanism for long-lived sessions
+- Consider adding rate limiting on auth endpoints
+- Add email verification for production use
+
+## 8. AI/ML Integration
+
+### 8.1 OpenAI Configuration
 
 **Model:** `gpt-4o-mini`
 **Temperature:** `0.3` (low for consistency)
 **Response Format:** JSON object
 **Max Tokens:** Default (auto-calculated)
 
-### 7.2 Extraction Strategy
+### 8.2 Extraction Strategy
 
 **Input:** Raw text (max 3000 characters)
 **Output:** Structured JSON
@@ -493,16 +675,16 @@ export const scrapeAPI = {
 }
 ```
 
-### 7.3 Error Handling
+### 8.3 Error Handling
 
 - **401 Unauthorized:** Invalid API key
 - **429 Rate Limited:** Exponential backoff
 - **500 Server Error:** Return empty array, log error
 - **Parse Error:** Return empty array, log response
 
-## 8. Environment Configuration
+## 9. Environment Configuration
 
-### 8.1 Backend .env
+### 9.1 Backend .env
 ```env
 # Server
 PORT=5000
@@ -514,18 +696,22 @@ DATABASE_PATH=./data/animal-behavior.db
 # OpenAI
 OPENAI_API_KEY=sk-proj-...
 
+# Authentication
+JWT_SECRET=your-super-secret-jwt-key-change-in-production
+JWT_EXPIRES_IN=24h
+
 # Optional
 LOG_LEVEL=info
 ```
 
-### 8.2 Frontend .env
+### 9.2 Frontend .env
 ```env
 REACT_APP_API_URL=http://localhost:5000/api
 ```
 
-## 9. Deployment
+## 10. Deployment
 
-### 9.1 Docker Setup
+### 10.1 Docker Setup
 
 **docker-compose.yml:**
 ```yaml
@@ -549,7 +735,7 @@ services:
       - backend
 ```
 
-### 9.2 Deployment Script
+### 10.2 Deployment Script
 
 **deploy.sh:**
 1. Build Docker images
@@ -558,79 +744,87 @@ services:
 4. Health checks
 5. Verify API connectivity
 
-## 10. Testing Strategy
+## 11. Testing Strategy
 
-### 10.1 Unit Tests
+### 11.1 Unit Tests
 - Model methods (CRUD operations)
 - Service functions (scraping, AI extraction)
 - API utilities
 
-### 10.2 Integration Tests
+### 11.2 Integration Tests
 - API endpoint responses
 - Database operations
 - OpenAI API integration
 
-### 10.3 E2E Tests
+### 11.3 E2E Tests
 - Complete scraping workflow
 - Frontend user interactions
 - Data visualization rendering
 
-### 10.4 Test Tools
+### 11.4 Test Tools
 - Jest (unit/integration)
 - Supertest (API testing)
 - React Testing Library (component tests)
 
-## 11. Performance Considerations
+## 12. Performance Considerations
 
-### 11.1 Backend Optimizations
+### 12.1 Backend Optimizations
 - Database indexing on `species`, `created_at`
 - Connection pooling (though SQLite is single-connection)
 - Pagination for large datasets
 - Async/await throughout
 
-### 11.2 Frontend Optimizations
+### 12.2 Frontend Optimizations
 - React.memo for expensive components
 - Debounced search inputs
 - Virtual scrolling for large lists
 - Code splitting with React.lazy
 
-### 11.3 Scraping Optimizations
+### 12.3 Scraping Optimizations
 - Parallel URL processing with Promise.all()
 - Request rate limiting
 - Cache scraped content (optional)
 - Timeout configurations
 
-## 12. Security
+## 13. Security
 
-### 12.1 API Security
+### 13.1 API Security
+- JWT-based authentication for protected endpoints
+- Bcrypt password hashing (10 salt rounds)
+- Token expiration (default 24 hours)
+- Authorization header validation
+- Protected scraping endpoints (require authentication)
 - CORS configured for frontend origin
 - Input validation on all endpoints
 - SQL injection prevention (parameterized queries)
 - Rate limiting on scraping endpoints
 
-### 12.2 Environment Security
+### 13.2 Environment Security
 - `.env` excluded from version control
+- JWT_SECRET must be changed in production
 - API keys never exposed to frontend
+- User passwords never stored in plain text
+- Tokens stored in localStorage (consider httpOnly cookies in production)
 - HTTPS in production
 - Helmet.js for HTTP headers
 
-## 13. Monitoring & Logging
+## 14. Monitoring & Logging
 
-### 13.1 Backend Logging
+### 14.1 Backend Logging
 - Request/response logging
 - Error stack traces
 - AI extraction metrics
 - Database query performance
 
-### 13.2 Metrics
+### 14.2 Metrics
 - Scraping success rate
 - AI extraction accuracy
 - API response times
 - Database query times
 
-## 14. Future Enhancements
+## 15. Future Enhancements
 
-### 14.1 Planned Features
+### 15.1 Planned Features
 - Video URL processing with computer vision
 - User authentication and saved searches
 - Export data to CSV/JSON
@@ -638,7 +832,7 @@ services:
 - Real-time scraping with WebSockets
 - Scheduled scraping jobs
 
-### 14.2 Scalability
+### 15.2 Scalability
 - Migrate to PostgreSQL for multi-user support
 - Redis caching layer
 - Message queue for scraping jobs (Bull/Redis)

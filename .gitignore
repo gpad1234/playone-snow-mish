@@ -37,9 +37,9 @@ lerna-debug.log*
 Thumbs.db
 
 # Database
-data/
-*.db
-*.sqlite
+# data/ - commented out to retain SQLite data in git
+# *.db - commented out to retain SQLite data in git
+# *.sqlite - commented out to retain SQLite data in git
 
 # Misc
 .cache/

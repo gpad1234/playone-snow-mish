@@ -2,8 +2,63 @@ const Behavior = require('../models/Behavior');
 const scraperService = require('../services/scraperService');
 const aiService = require('../services/aiService');
 
-// Scrape and process animal behavior data
-exports.scrapeAndProcess = async (req, res) => {
+// Scrape single URL
+exports.scrapeSingle = async (req, res) => {
+  try {
+    const { url } = req.body;
+
+    if (!url) {
+      return res.status(400).json({ 
+        error: 'Please provide a URL to scrape' 
+      });
+    }
+
+    // Scrape the URL
+    console.log(`🔍 Scraping ${url}...`);
+    const scrapedData = await scraperService.scrapeUrl(url);
+
+    if (!scrapedData || !scrapedData.text) {
+      return res.json({
+        success: false,
+        message: 'No content found at the provided URL',
+        behaviorCount: 0,
+        url
+      });
+    }
+
+    // Process with AI
+    console.log(`🤖 Processing data from ${url}...`);
+    const behaviors = await aiService.extractBehaviorData(scrapedData.text, url);
+
+    // Save to database
+    if (behaviors.length > 0) {
+      const savedBehaviors = await Behavior.createMany(behaviors);
+      
+      res.json({
+        success: true,
+        behaviorCount: savedBehaviors.length,
+        url
+      });
+    } else {
+      res.json({
+        success: false,
+        message: 'No animal behavior data found in the provided URL',
+        behaviorCount: 0,
+        url
+      });
+    }
+
+  } catch (error) {
+    console.error('Scrape error:', error);
+    res.status(500).json({ 
+      error: 'Failed to scrape data',
+      message: error.message 
+    });
+  }
+};
+
+// Scrape multiple URLs
+exports.scrapeMultiple = async (req, res) => {
   try {
     const { urls, usePuppeteer = false } = req.body;
 
@@ -38,20 +93,32 @@ exports.scrapeAndProcess = async (req, res) => {
     }
 
     // Save to database
+    const results = scrapedData.map(result => ({
+      url: result.data?.url || 'unknown',
+      behaviorCount: 0,
+      status: result.success ? 'success' : 'failed'
+    }));
+
     if (allBehaviors.length > 0) {
-      const savedBehaviors = Behavior.createMany(allBehaviors);
+      const savedBehaviors = await Behavior.createMany(allBehaviors);
+      
+      // Update behavior counts in results
+      for (const behavior of savedBehaviors) {
+        const result = results.find(r => r.url === behavior.source_url);
+        if (result) result.behaviorCount++;
+      }
       
       res.json({
         success: true,
-        message: `Successfully scraped and processed ${savedBehaviors.length} behaviors`,
-        count: savedBehaviors.length,
-        behaviors: savedBehaviors
+        totalBehaviors: savedBehaviors.length,
+        results
       });
     } else {
       res.json({
         success: false,
         message: 'No animal behavior data found in the provided URLs',
-        count: 0
+        totalBehaviors: 0,
+        results
       });
     }
 

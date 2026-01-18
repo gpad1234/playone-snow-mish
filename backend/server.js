@@ -19,6 +19,7 @@ app.use(express.urlencoded({ extended: true }));
 // Initialize SQLite database
 initDatabase().then(() => {
   // Routes
+  app.use('/api/auth', require('./src/routes/authRoutes'));
   app.use('/api/behaviors', require('./src/routes/behaviorRoutes'));
   app.use('/api/scrape', require('./src/routes/scrapeRoutes'));
 

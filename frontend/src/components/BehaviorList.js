@@ -13,11 +13,17 @@ import {
   Divider,
   Stack,
   Paper,
+  Tooltip,
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import PetsIcon from '@mui/icons-material/Pets';
 import PublicIcon from '@mui/icons-material/Public';
 import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
+import RestaurantIcon from '@mui/icons-material/Restaurant';
+import HomeIcon from '@mui/icons-material/Home';
+import FavoriteIcon from '@mui/icons-material/Favorite';
+import GroupsIcon from '@mui/icons-material/Groups';
+import SentimentSatisfiedAltIcon from '@mui/icons-material/SentimentSatisfiedAlt';
 
 const BehaviorList = ({ behaviors, loading, onRefresh }) => {
   if (loading) {
@@ -87,6 +93,89 @@ const BehaviorList = ({ behaviors, loading, onRefresh }) => {
                       <Typography variant="body2" color="text.secondary">
                         Context: {behavior.context}
                       </Typography>
+                    )}
+
+                    {/* Five Domains Model */}
+                    {behavior.fiveDomains && (
+                      <Box sx={{ bgcolor: 'grey.50', p: 2, borderRadius: 1 }}>
+                        <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                          Five Domains Model Analysis
+                        </Typography>
+                        
+                        {/* Primary Domain */}
+                        {behavior.fiveDomains.primaryDomain && (
+                          <Box sx={{ mb: 1 }}>
+                            <Chip 
+                              label={`Domain: ${behavior.fiveDomains.primaryDomain}`}
+                              color="primary"
+                              size="small"
+                              sx={{ fontWeight: 'bold' }}
+                            />
+                          </Box>
+                        )}
+
+                        <Stack spacing={0.5}>
+                          {/* Nutrition */}
+                          {behavior.fiveDomains.nutritionIndicators && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Tooltip title="Nutrition Domain">
+                                <RestaurantIcon fontSize="small" color="action" />
+                              </Tooltip>
+                              <Typography variant="caption">
+                                {behavior.fiveDomains.nutritionIndicators.join(', ')}
+                              </Typography>
+                            </Box>
+                          )}
+
+                          {/* Environment */}
+                          {behavior.fiveDomains.environmentIndicators && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Tooltip title="Environment Domain">
+                                <HomeIcon fontSize="small" color="action" />
+                              </Tooltip>
+                              <Typography variant="caption">
+                                {behavior.fiveDomains.environmentIndicators.join(', ')}
+                              </Typography>
+                            </Box>
+                          )}
+
+                          {/* Health */}
+                          {behavior.fiveDomains.healthIndicators && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Tooltip title="Health Domain">
+                                <FavoriteIcon fontSize="small" color="error" />
+                              </Tooltip>
+                              <Typography variant="caption">
+                                {behavior.fiveDomains.healthIndicators.join(', ')}
+                              </Typography>
+                            </Box>
+                          )}
+
+                          {/* Behavioral Interaction */}
+                          {behavior.fiveDomains.behavioralInteractionType && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Tooltip title="Behavioral Interaction">
+                                <GroupsIcon fontSize="small" color="action" />
+                              </Tooltip>
+                              <Typography variant="caption">
+                                Interaction: {behavior.fiveDomains.behavioralInteractionType}
+                              </Typography>
+                            </Box>
+                          )}
+
+                          {/* Mental State */}
+                          {behavior.fiveDomains.mentalStateIndicators && (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              <Tooltip title="Mental State Domain">
+                                <SentimentSatisfiedAltIcon fontSize="small" color="success" />
+                              </Tooltip>
+                              <Typography variant="caption">
+                                {behavior.fiveDomains.mentalStateIndicators.join(', ')}
+                              </Typography>
+                            </Box>
+                          )}
+                        </Stack>
+                      </Box>
                     )}
 
                     {/* Tags */}

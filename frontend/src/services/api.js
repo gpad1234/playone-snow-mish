@@ -9,6 +9,46 @@ const api = axios.create({
   },
 });
 
+// Request interceptor to add auth token
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Response interceptor to handle auth errors
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response && error.response.status === 401) {
+      // Token expired or invalid
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/'; // Redirect to login
+    }
+    return Promise.reject(error);
+  }
+);
+
+// Authentication API calls
+export const authAPI = {
+  login: (username, password) =>
+    api.post('/auth/login', { username, password }),
+  
+  register: (username, email, password) =>
+    api.post('/auth/register', { username, email, password }),
+  
+  getCurrentUser: () =>
+    api.get('/auth/me'),
+};
+
 // Behavior API calls
 export const behaviorAPI = {
   // Get all behaviors with filters
@@ -42,9 +82,13 @@ export const behaviorAPI = {
 
 // Scraping API calls
 export const scrapeAPI = {
-  // Start scraping
+  // Scrape single URL
+  scrapeUrl: (url) => 
+    api.post('/scrape', { url }),
+  
+  // Scrape multiple URLs
   scrapeUrls: (urls, usePuppeteer = false) => 
-    api.post('/scrape', { urls, usePuppeteer }),
+    api.post('/scrape/multiple', { urls, usePuppeteer }),
   
   // Get scrape status
   getScrapeStatus: () => 

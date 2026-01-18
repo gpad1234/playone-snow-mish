@@ -15,8 +15,10 @@ class Behavior {
         INSERT INTO behaviors (
           species, behavior, context, source_url, source_site_name,
           confidence, tags, environmental_factors, seasonality,
-          social_interaction, raw_text
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          social_interaction, raw_text,
+          domain_classification, nutrition_indicators, environment_indicators,
+          health_indicators, behavioral_interaction_type, mental_state_indicators
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
 
       db.run(query, [
@@ -30,7 +32,14 @@ class Behavior {
         envFactors,
         data.metadata?.seasonality || null,
         data.metadata?.socialInteraction || null,
-        data.rawText || null
+        data.rawText || null,
+        // Five Domains Model fields
+        data.domainClassification || null,
+        data.nutritionIndicators || null,
+        data.environmentIndicators || null,
+        data.healthIndicators || null,
+        data.behavioralInteractionType || null,
+        data.mentalStateIndicators || null
       ], function(err) {
         if (err) {
           reject(err);
@@ -260,6 +269,15 @@ class Behavior {
       },
       confidence: row.confidence,
       tags: row.tags ? JSON.parse(row.tags) : [],
+      // Five Domains Model structure
+      fiveDomains: {
+        primaryDomain: row.domain_classification,
+        nutritionIndicators: row.nutrition_indicators ? JSON.parse(row.nutrition_indicators) : null,
+        environmentIndicators: row.environment_indicators ? JSON.parse(row.environment_indicators) : null,
+        healthIndicators: row.health_indicators ? JSON.parse(row.health_indicators) : null,
+        behavioralInteractionType: row.behavioral_interaction_type,
+        mentalStateIndicators: row.mental_state_indicators ? JSON.parse(row.mental_state_indicators) : null
+      },
       metadata: {
         environmentalFactors: row.environmental_factors ? JSON.parse(row.environmental_factors) : [],
         seasonality: row.seasonality,
